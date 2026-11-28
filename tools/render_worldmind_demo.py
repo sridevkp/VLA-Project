@@ -9,7 +9,7 @@ import math
 import subprocess
 from pathlib import Path
 
-from vlarobot.core.wire import decode_message
+from vlarobot.core.evidence_io import decode_evidence_message
 
 
 def render(episode: Path, output: Path) -> None:
@@ -65,7 +65,7 @@ def render(episode: Path, output: Path) -> None:
             for path in sources:
                 raw = path.read_bytes()
                 digest.update(hashlib.sha256(raw).digest())
-                obs = decode_message(raw)["payload"]["observation"]
+                obs = decode_evidence_message(raw)["payload"]["observation"]
                 if not math.isfinite(obs.t) or (
                     previous is not None and not math.isclose(obs.t - previous, 0.032, abs_tol=1e-8)
                 ):

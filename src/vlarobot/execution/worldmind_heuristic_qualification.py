@@ -121,14 +121,9 @@ def _sha(data: bytes) -> str:
 
 
 def _persist(path: Path, raw: bytes) -> str:
-    with path.open("xb") as stream:
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
-    _sync_dir(path.parent)
-    if path.read_bytes() != raw:
-        raise ValueError("qualification bytes differ after durable write")
-    return _sha(raw)
+    from vlarobot.core.evidence_io import write_evidence_bytes
+
+    return write_evidence_bytes(path, raw)
 
 
 def _encode(payload: dict[str, Any], scope: str = _SCOPE) -> bytes:
@@ -261,13 +256,15 @@ def _journal_apply(
     intent_path = directory / "apply-intent.json"
     intent_sha = _write_event(intent_path, intent)
     _verify_event(intent_path, intent_sha)
+    from vlarobot.core.evidence_io import evidence_sha256
+
     if (
-        _sha(decision_path.read_bytes()) != snapshot
+        evidence_sha256(decision_path.read_bytes()) != snapshot
         or _encode({"action": action}, scope) != request
     ):
         raise ValueError("qualification intent no longer matches the candidate evidence")
     if verdict_sha is not None and (
-        _sha((directory / "motor-verdict.msgpack").read_bytes()) != verdict_sha
+        evidence_sha256((directory / "motor-verdict.msgpack").read_bytes()) != verdict_sha
     ):
         raise ValueError("qualification intent no longer matches the motor verdict")
     # Unknown outcomes leave the corresponding durable intent unresolved if its receipt cannot
@@ -299,9 +296,11 @@ def _tick(
     tick_path = directory / "tick-intent.json"
     tick_sha = _write_event(tick_path, {**intent, "budget": 1})
     _verify_event(tick_path, tick_sha)
+    from vlarobot.core.evidence_io import evidence_sha256
+
     reobserve_digest = intent.get("reobserve_decision_sha256")
     if reobserve_digest is not None and (
-        _sha((directory / "decision.msgpack").read_bytes()) != reobserve_digest
+        evidence_sha256((directory / "decision.msgpack").read_bytes()) != reobserve_digest
     ):
         raise ValueError("re-observation intent no longer matches the candidate evidence")
     try:

@@ -28,6 +28,7 @@ from vlarobot.core.types import (
     Vec3,
     WorldState,
 )
+from vlarobot.core.evidence_io import unpack_evidence
 from vlarobot.core.wire import decode_message, encode_message, make_message
 from vlarobot.eval.runner import build_episode_plan
 from vlarobot.eval.worldmind_config import (
@@ -72,8 +73,9 @@ def _encode(data: dict[str, Any]) -> bytes:
 
 
 def _decode(raw: bytes) -> dict[str, Any]:
-    data = decode_message(raw)["payload"]
-    if not isinstance(data, dict) or _encode(data) != raw:
+    original = unpack_evidence(raw)
+    data = decode_message(original)["payload"]
+    if not isinstance(data, dict) or _encode(data) != original:
         raise ValueError("noncanonical or duplicated evidence fields")
     return data
 

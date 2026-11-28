@@ -13,7 +13,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from vlarobot.core.wire import decode_message
+from vlarobot.core.evidence_io import decode_evidence_message
 from vlarobot.eval.runner import build_episode_plan
 from vlarobot.eval.worldmind_proxy_policy import GRID, OPTIONAL_GRID, select_policy
 from vlarobot.execution.episode_runner import launch_webots_session
@@ -129,7 +129,7 @@ def verify_policy_contrast(reference: Path, policy: str, proxy_hash: str) -> Non
         for path in sorted(
             reference.glob("validation-*/attempt-*/episode/chunk-*/decision.msgpack")
         ):
-            payload = decode_message(path.read_bytes())["payload"]
+            payload = decode_evidence_message(path.read_bytes())["payload"]
             records = payload["proxy"]["assessments"]
             if not any("placement_tolerance" in row["checks"] for row in records):
                 continue
@@ -150,7 +150,7 @@ def verify_policy_contrast(reference: Path, policy: str, proxy_hash: str) -> Non
                 return
         raise ValueError(f"no distinct observed-pool selections for {policy}")
     for path in reference.glob("validation-*/attempt-*/episode/decision-*/decision.msgpack"):
-        choices = decode_message(path.read_bytes())["payload"]["proxy"]["policy_choices"]
+        choices = decode_evidence_message(path.read_bytes())["payload"]["proxy"]["policy_choices"]
         if choices["equal"] != choices[policy]:
             return
     raise ValueError(f"no distinct observed-pool selections for {policy}")
@@ -339,6 +339,11 @@ def run(
     verified_home: bool = False,
 ) -> None:
     from vlarobot.execution.worldmind_idle_fingers import RUNTIME, RUNTIME_SHA, record
+    from vlarobot.core.evidence_io import storage_preflight
+
+    preflight = storage_preflight(output)
+    if preflight["status"] == "low":
+        print(f"WARNING: low free space for evidence: {preflight['free_bytes']} bytes", flush=True)
 
     if split == "test":
         if date.today() < date(2026, 11, 25):

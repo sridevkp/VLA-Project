@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from vlarobot.core.wire import decode_message
+from vlarobot.core.evidence_io import decode_evidence_message
 
 ARMS = ("baseline", "arm3", "arm4-equal", "arm5-equal")
 FONT = Path("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf")
@@ -29,7 +29,7 @@ def render(source: Path, run: Path, output: Path) -> None:
         return data
 
     def packet(path: Path) -> dict[str, Any]:
-        return decode_message(read(path))["payload"]
+        return decode_evidence_message(read(path))["payload"]
 
     def gnuplot(name: str, commands: str) -> None:
         prefix = """
@@ -110,7 +110,7 @@ plot 1/0
         if not tick.exists():
             continue
         if phase is not None:
-            data = decode_message(path.read_bytes())["payload"]
+            data = decode_evidence_message(path.read_bytes())["payload"]
             if data["phase"] == phase:
                 read(path)
                 frames.append((phase, packet(tick)["observation"]))
@@ -188,7 +188,7 @@ plot $P using 1:{column} with lines lw 2 lc rgb '#0072B2' title 'Predicted', \
 
     # Fig. 4.6/4.7. Use the first mixed arm-5 decision in this recorded success.
     for _, path in decisions:
-        d = decode_message(path.read_bytes())["payload"]
+        d = decode_evidence_message(path.read_bytes())["payload"]
         rows = d["proxy"]["assessments"]
         if d["selected"] is not None and 0 < sum(row["admitted"] for row in rows) < len(rows):
             read(path)

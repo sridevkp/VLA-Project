@@ -45,3 +45,21 @@ The eleven clear and cluttered failures comprise six endpoint IK veto cases, fou
 All seven live table rejections used the same joint target that passed preview. The measured starting tool pose for the live rejected command differed from its preview start by 4.28 to 8.57 mm in base coordinates. This isolates the discrepancy to the re-audited live transition. The command-time veto remains authoritative.
 
 The preserved successful controls are 00 `train-clear-i00-s0`, 04 `train-cluttered-i04-s0`, 07 `train-cluttered-i07-s0`, 08 `train-clear-i00-s1`, 11 `train-clear-i03-s1`, 22 `train-clear-i06-s2` and 23 `train-cluttered-i07-s2`.
+
+## Bounded development result
+
+The correction recovered episode 01 with 23.95 mm final placement error and
+independent HOME and termination verification. It selected the audited
+TRANSIT and PLACE_DESCEND alternatives and used eleven decisions. Episodes
+06 and 20 re-failed on live DESCEND table checks. Both previously successful
+controls, episodes 00 and 04, verified again. These were targeted development
+runs with matching identities and seeds, with no changes to the archived
+admission counts. One recovery in three targeted failures did not justify
+another full admission campaign.
+
+The separate frozen DINOv2 diagnostic exhausted 16 decisions without a
+measurable lift. The median 3D error was 79.9 mm, the median lateral error was
+66.0 mm, and the lateral p95 was 99.3 mm. Oracle CAN pose remained available
+for grasp and release safety, completion scoring and verification. Obstacle
+poses and the base transform remained privileged. Language dependence was
+unmeasured.

@@ -42,4 +42,6 @@ Decision indices are zero-based. Alternatives are all other enumerated candidate
 
 The eleven clear and cluttered failures comprise six endpoint IK veto cases, four live table rejections and one post-release displacement. The table rejections and HOME-associated object motion persist as separate measured limitations. The endpoint-veto correction is limited to the observed open-hand DESCEND and held-object TRANSIT and PLACE_DESCEND cases. It preserves the earlier open-hand rule and requires complete accepted independent joint, IK, table and obstacle waypoint checks. Command-time re-audits remain authoritative.
 
-Successful controls preserved from the admission campaign are episodes 00, 04, 07, 08, 11, 22 and 23.
+All seven live table rejections used the same joint target that passed preview. The measured starting tool pose for the live rejected command differed from its preview start by 4.28 to 8.57 mm in base coordinates. This isolates the discrepancy to the re-audited live transition. The command-time veto remains authoritative.
+
+The preserved successful controls are 00 `train-clear-i00-s0`, 04 `train-cluttered-i04-s0`, 07 `train-cluttered-i07-s0`, 08 `train-clear-i00-s1`, 11 `train-clear-i03-s1`, 22 `train-clear-i06-s2` and 23 `train-cluttered-i07-s2`.

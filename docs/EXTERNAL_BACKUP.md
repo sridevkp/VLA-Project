@@ -20,6 +20,7 @@ df -h "$VLA_MOUNT"
 vla_trees=(
   VLA-Project VLA-Project-analytic VLA-Project-m1-original
   VLA-Project-remediation VLA-Project-staging VLA-Project-week3 VLA-Project-v4
+  VLA-Project-v4-fbb2dcb
 )
 vla_originals=(
   Project_Report.pdf
@@ -118,6 +119,18 @@ test ! -s "$VLA_BACKUP/verification-differences.txt"
 cd "$VLA_BACKUP/worktrees/VLA-Project-week3"
 sha256sum -c docs/evidence/worldmind-submission.sha256
 sha256sum -c docs/figures/SHA256SUMS
+(
+  cd "$VLA_BACKUP/worktrees/VLA-Project-v4/docs/final-submission"
+  sha256sum -c SHA256SUMS
+) | tee "$VLA_BACKUP/submission-files-check.txt"
+(
+  cd "$VLA_BACKUP/worktrees/VLA-Project-v4/runs/v4/finger-frame-train-admission"
+  printf '%s  %s\n' \
+    ecd9948f7cb32cd5f55a3a8fb6bcfdadd46ec06d657376dc54c4b2c7280dfa81 frozen-model.json \
+    2d388825a86b641b20cab7303795e841ab79650750e8e58ba85f92e0479bc06a admission-plan.json \
+    ce6cfb924cb19914e08e81a9b76bd6efc5f780999f8447241c143c6ded6c92e0 admission-summary.json \
+    | sha256sum -c -
+) | tee "$VLA_BACKUP/v4-admission-check.txt"
 (cd "$VLA_BACKUP/originals" && find . -type f -print0 | sort -z | xargs -0 sha256sum) | tee "$VLA_BACKUP/originals.sha256"
 ```
 

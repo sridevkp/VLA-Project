@@ -71,7 +71,7 @@ from vlarobot.world_model.rollout import Trajectory, compose, rotate
 
 ATTACHMENT_FRAME = "measured-finger-midpoint-in-registered-tool-axes-v1"
 CLEARANCE_POLICY = "bounded-vertical-held-can-v1"
-WAYPOINT_FORECAST_POLICY = "open-hand-approach-recovery-audited-joint-path-v1"
+WAYPOINT_FORECAST_POLICY = "admission-evidenced-action-audited-joint-path-v2"
 
 _TARGETS = {
     Skill.APPROACH: "pregrasp",
@@ -373,6 +373,14 @@ def _attachment_sample(
     }
 
 
+def _waypoint_retry_eligible(
+    skill: Skill, aperture_m: float, can_rise_m: float, attached: bool
+) -> bool:
+    if skill in (Skill.APPROACH, Skill.RETREAT, Skill.DESCEND):
+        return aperture_m >= GRIPPER_OPEN - 0.002 and can_rise_m < LIFT_MIN
+    return skill in (Skill.TRANSFER, Skill.LOWER) and attached and can_rise_m >= LIFT_MIN
+
+
 def _waypoint_forecast(
     nominal: Trajectory | None,
     audited: list[Trajectory],
@@ -390,7 +398,7 @@ def _waypoint_forecast(
         )
     ):
         return nominal, None
-    # An open hand leaves the estimated CAN state unchanged in the utility forecast.
+    # Preserve the nominal model's stationary CAN estimate and its observation source.
     scene = nominal.states[0].scene
     terminal = audited[-1]
     return (
@@ -590,10 +598,14 @@ def _run_train_episode(
             for candidate_index, candidate in enumerate(candidates):
                 checks = []
                 audited_waypoints: list[Trajectory] = []
-                recoverable = (
-                    candidate.skill in (Skill.APPROACH, Skill.RETREAT)
-                    and obs.robot.gripper_opening >= GRIPPER_OPEN - 0.002
-                    and measured_rise < LIFT_MIN
+                recoverable = _waypoint_retry_eligible(
+                    candidate.skill, obs.robot.gripper_opening, measured_rise, attached_before
+                )
+                nominal = forecasts[candidate_index] if candidate_index < len(forecasts) else None
+                retry_waypoints = (
+                    recoverable
+                    and nominal is not None
+                    and nominal.hard_reasons == ("ik-joint-safety-veto",)
                 )
                 rehearsal = _PreviewBackend(obs, truth)
                 preview = SkillExecutor(entry.seed, obs, kinematics=copy(kinematics))
@@ -605,14 +617,15 @@ def _run_train_episode(
                         preview.monitor,
                         candidate.skill,
                         checks.append,
-                        record_accepted_forecast=audited_waypoints.append if recoverable else None,
+                        record_accepted_forecast=audited_waypoints.append
+                        if retry_waypoints
+                        else None,
                         clearance_origin_world=origin
                         if candidate.skill is Skill.CLEARANCE_LIFT
                         else None,
                     ),
                 )
                 safe = predicted.settled and bool(checks) and not predicted.vetoes
-                nominal = forecasts[candidate_index] if candidate_index < len(forecasts) else None
                 forecast, original_veto = _waypoint_forecast(
                     nominal,
                     audited_waypoints,

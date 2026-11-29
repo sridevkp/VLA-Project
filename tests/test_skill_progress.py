@@ -415,3 +415,18 @@ def test_attachment_sample_tracks_moving_fingers_and_rejects_relative_slip() -> 
     assert not _attachment_sample(missing, GroundTruth({"CAN": can}), offset, 0.95)[
         "attachment_pass"
     ]
+
+
+def test_waypoint_retry_scope_uses_open_hand_or_current_elevated_attachment() -> None:
+    from vlarobot.backends.webots.config import LIFT_MIN
+    from vlarobot.execution.skill_live import _waypoint_retry_eligible
+    from vlarobot.execution.skills import Skill
+
+    assert _waypoint_retry_eligible(Skill.DESCEND, GRIPPER_OPEN, 0.0, False)
+    assert not _waypoint_retry_eligible(Skill.DESCEND, 0.030, 0.0, False)
+    for skill in (Skill.TRANSFER, Skill.LOWER):
+        assert _waypoint_retry_eligible(skill, 0.030, LIFT_MIN, True)
+        assert not _waypoint_retry_eligible(skill, 0.030, LIFT_MIN, False)
+        assert not _waypoint_retry_eligible(skill, 0.030, 0.0, True)
+    for skill in (Skill.LIFT, Skill.HOME, Skill.CLEARANCE_LIFT):
+        assert not _waypoint_retry_eligible(skill, 0.030, LIFT_MIN, True)

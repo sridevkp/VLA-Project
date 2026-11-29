@@ -1,0 +1,27 @@
+# Limitations and extension roadmap
+
+Development is frozen. These packages are recommendations for a future owner-authorized extension. [Project history](PROJECT_HISTORY.md) and [experiment registry](EXPERIMENTS.md) identify the frozen references and prior failures.
+
+## Prioritized issues
+
+| Priority | Scope and measured failure | Prior work and next informative check |
+|---|---|---|
+| P0 | Preservation and reproduction. Raw runs, checksums and private export weights remain external. | Recovery manifests and tags exist. Verify restored bytes and module/config pins before investigating outcomes. External destination is pending. |
+| P1 | V4 live table or contact failures. Seven admission vetoes used intended targets that had passed preview. One instrumented repeat reproduced a changed base pose and pre-existing CAN tilt. | Registration, re-audit and revised descent were tried. Live vetoes remain authoritative. Trace synchronized pose and contact state, then distinguish actual tracking variation, simulator initialization and contact instability. A global cause remains unquantified. [Final recovery](V4_FINAL_RECOVERY.md) |
+| P1 | V4 waypoint versus endpoint disagreement. Six admission endpoints were vetoed despite audited paths. Two episodes displaced the CAN during HOME after release. | Scoped endpoint fix recovered one case initially, but final recovery regressed controls. Keep separate current-state and feasibility diagnostics and test verified placement through HOME. [Failure matrix](V4_TRAIN_ADMISSION_REVIEW.md) |
+| P1 | V4 perception, median 66.0 mm lateral and p95 99.3 mm, no live lift. | Frozen DINOv2 did not suffice. Current RGB pose transform placeholder is identity, no depth and no validated silhouette path. Validate calibration first. |
+| P2 | V1–V3 learned competence and V4 low-value repeated skills. | Warm start, waypoint shrinkage and hierarchical intent did not recover competent direct action. V4 supplies feasible skill alternatives but remains sensitive to supervision and availability. Collect only evidence tied to an identified failure and compare against an executor control. |
+| P2 | Attribution and conformance. No demonstrated prediction benefit or collision reduction. Language dependence unmeasured. | Model perturbations and paired evaluations tested selection separately from performance. Future studies need meaningful matched interventions and appropriate collision observations. |
+| P2 | Engineering verification incomplete. | [Integration checks](INTEGRATION.md) record static failures and platform scope. Address a concrete continuation blocker without rewriting archive behavior. |
+
+## Dependency-aware packages
+
+| Package | Prerequisite | Proposed deliverable and acceptance | Risk and stop condition |
+|---|---|---|---|
+| A. Reproducible environment | Owner restores artifacts; no runner approval needed for pure checksum checks. | Verify archived inputs and locks, recreate V1 and V4 environments, replay V1 recording, reproduce archived diagnostics only with permission. Require exact hashes and reproducible setup steps. | Stop on missing or unverifiable artifacts. Preserve reset variability instead of asserting bitwise repeatability. |
+| B. Execution and contact | A plus authorized TRAIN controls. | Matched forecast/command traces through approach, grasp and HOME. Validate registration, timestamps, tracking, base pose, verified attachment and post-release displacement. A supported fix must recover representative failures and retain successful controls. | Stop on unexplained regressions or unsafe motion. Preserve all authority and tolerances. |
+| C. Perception and calibration | A, calibrated camera access and independently measured references. | Validated camera-to-base calibration and image-derived CAN estimate. Report lateral and upper-tail error compared with actual grasp alignment margins, then matched TRAIN progression. | Stop if calibration cannot be validated or crossover still misses grasp tolerances. Keep oracle safety/evaluation inputs explicit. |
+| D. Learned competence | A and reliable B controls; C for visual claims. | Evaluate targeted skill utility with empirically labeled alternatives from a measured failure mechanism. Use scene-grouped TRAIN partitions, show meaningful choices and independently verify completions. | Stop if controls regress or training mainly improves offline imitation. A different representation would need new evidence and approval. |
+| E. Prediction conditioning | B and competent D configuration. | Match context/no-context using identical candidate rules, supervision, scenes and seeds. Separate decision sensitivity from paired outcome differences and uncertainty. | Stop if only rankings change or controls differ. Retain negative arms. |
+| F. Language grounding | C and D plus approved instruction protocol. | Test semantically distinct destination-changing instructions under matched initial conditions. Measure instruction-consistent outcomes. | Stop if fixed destination, oracle features or scene cues leak the instruction label. |
+| G. Independent evaluation | Competent frozen configuration and owner-approved design. | Predeclare admission, scene identities, eligibility and metrics. Only then run protected evaluation using the approved protocol. | Stop on failed admission, leakage, config drift or lack of authority. Historical V4 threshold remains 10/24. |

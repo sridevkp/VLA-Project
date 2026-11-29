@@ -1,55 +1,33 @@
-# AGENTS.md — Rules for coding agents (VLA Robotics Project)
+# WorldMind agent onboarding
 
-Read `docs/ARCHITECTURE.md` before any task. It is the source of truth for architecture, interfaces, milestones and acceptance tests. If a task conflicts with it, stop and report the conflict instead of improvising.
+WorldMind investigates forecast-based candidate ranking and risk-aware execution for Webots TIAGo manipulation. Development is closed. The integration tree is based on V1 and includes archive pointers for V2–V4. The authoritative proposal is the original Phase I PDF identified in [ARTIFACTS](docs/ARTIFACTS.md).
 
-## Project in one paragraph
-Risk-aware, world-model-driven VLA system for a TIAGo robot in Webots. Pure-Python core (no sim/ROS imports), three processes (sim, brain, model server) over ZeroMQ+msgpack in deterministic lockstep. Must run on **Windows and Linux**.
+## Reading order
 
-## Hard rules
-1. **No Webots/ROS/MuJoCo imports outside `src/vlarobot/backends/`.** Core, perception, planning, risk, world_model, eval import only interfaces from `core/`.
-2. **Cross-platform always.** Use `pathlib`, `sys.executable`, subprocess arg lists (never `shell=True`), `encoding="utf-8"`, `time.perf_counter()`. No bash-only or PowerShell-only scripts; add a `typer` command in `cli.py` instead. Assume Windows `spawn` multiprocessing. No symlinks. Keep paths short.
-3. **Never change a public interface** in `core/types.py`, `core/interfaces.py`, `core/wire.py` without updating the plan doc and adding an entry to `docs/DECISIONS.md`.
-4. **Determinism.** Every stochastic component takes an explicit seed. No wall-clock dependence in decision logic; the brain advances the sim via `step(n)`.
-5. **Ground truth is an oracle.** `get_ground_truth()` may be used only by eval/metrics, debugging, and `perception.mode=oracle`. Never in the "real" pipeline.
-6. **Safety layer has veto power** over every action source. No code path may send an action to a backend without passing `safety_monitor.validate()`.
-7. **Typed and tested.** Type hints on public functions; each module ships unit tests that run without Webots (use `FakeBackend`/MuJoCo backend). Webots-dependent tests are marked `@pytest.mark.webots` and are local-only.
-8. **Explanations come from real numbers.** Planner rationales are built from risk/prediction outputs, never free text invented after the fact.
-9. **Don't add heavy dependencies silently.** New dependency ⇒ add to the right `pyproject.toml` extra, note licence in `docs/DECISIONS.md`, confirm it installs on Windows and Linux.
-10. **Don't touch controller behaviour during refactors** (M0–M1). Move and wrap; prove equivalence with the regression test.
+1. [Architecture plan](docs/ARCHITECTURE.md), the architectural constraints and interface source of truth.
+2. [Start here](docs/START_HERE.md), [implemented system](docs/IMPLEMENTED_SYSTEM.md) and [experiment registry](docs/EXPERIMENTS.md).
+3. [Integration inventory](docs/INTEGRATION.md), [artifact registry](docs/ARTIFACTS.md), [continuation roadmap](docs/CONTINUATION.md) and relevant [ADRs](docs/DECISIONS.md).
 
-## Workflow per task
-1. Restate the task card (goal, files, acceptance test) in your first message.
-2. Make the smallest change that satisfies the acceptance test.
-3. Run: `uv run ruff check . && uv run ruff format --check . && uv run pytest -m "not webots"`.
-4. Run the task's acceptance command and paste the output in the PR/summary.
-5. Update docs (`SETUP.md`, `VERSIONS.md`, `DECISIONS.md`) when you make or discover a decision.
-6. If something cannot be verified in your environment (e.g. Webots not installed), say so explicitly and list what remains unverified. Do not claim success for untested paths.
-7. When the user needs to do something manually, always provide clear step-by-step commands (in order), including working directory/terminal context where relevant.
+## Working rules
 
-## Commands (all cross-platform)
+- Begin with a brief task card identifying goal, files and acceptance check. Use a small reviewable change, report actual verification and update the relevant decision or setup documents. Stop on architectural conflicts.
+- Python 3.11.18, pinned uv lock, Linux and Windows design. Use pathlib, UTF-8, subprocess argument lists, explicit seeds and portable process spawning. Write typed public functions. Keep simulator/ROS imports inside backends and cross-module dependencies on core interfaces. Update the architecture and ADRs for public core schema or wire changes.
+- Runtime map: `cli.py` entry points, `core/` types and wire, `backends/` simulation and IK, `execution/` commands and safety, `world_model/` forecasts, `planning/` candidates, `risk/` veto/rank, `eval/` verification and evidence, `vla/` inference/training. Historical V3 and V4 module paths are in the implemented-system document.
+- Default units are metres, radians and seconds. Explicitly label world versus robot-base frames and transform at the correct observation timestamp. Use registered URDF and calibration for the named revision. Identity camera extrinsics are an unvalidated placeholder. Use ground truth only in declared oracle mode, diagnostics or metrics.
+- Never dispatch unvalidated actions. Predictive geometry checks and independent command-time safety are authoritative. Reaudit changed trajectories. Preserve fail-closed coverage contracts. A tool proxy does not certify an arm sweep. Keep independent placement, grasp evidence, HOME and termination requirements. Use numeric evidence in rationales.
+- Fetch tags, use a dedicated worktree and fresh output directory. Keep frozen refs, pinned manifests, thresholds, safety profiles and failed runs intact. Historical replay can vary with simulator and execution state. Avoid accidental file writes into restored evidence.
+- TRAIN experiments require approval during the freeze. VALIDATION, TEST and sealed holdout require explicit permission and a frozen protocol. Do not use protected outcomes as development feedback. Also require permission for scientific changes, live manipulation beyond approved demos, sensitive artifact publication, merging or rewriting history.
+- Restore artifacts using documented relative destinations. Keep raw runs and large/private files outside Git. Preserve logical SHA-256 separately from stored-file hashes. At the archive with VLAE support, use `vlarobot.core.evidence_io` for compatible reads. Do not globally enable compression.
+- Prior recurring problems include endpoint-vs-waypoint feasibility disagreements, base motion during contact, unstable grasps and post-release displacement, repeated low-value skills and poor lateral localization. Read the failure analysis before proposing extensions. Work package A in the roadmap comes first.
+
+## Checks
+
 ```text
-uv sync --extra dev
+uv sync --locked --extra sim --extra dev
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check src
 uv run pytest -m "not webots"
-uv run python -m vlarobot.cli smoke            # Webots extern-controller hello world
-uv run python -m vlarobot.cli sim-server       # Webots side
-uv run python -m vlarobot.cli brain            # decision process
-uv run python -m vlarobot.cli eval --pipeline scripted --n 20 --seed 0
-uv run python -m vlarobot.cli collect-demos --n 500 --seed 0
-uv run python -m vlarobot.cli dashboard
 ```
 
-## Code style
-- Python 3.11, `ruff` (lint+format), 100-col lines, dataclasses/pydantic for messages, `Protocol` for interfaces.
-- Units: SI (m, rad, s). Frames: poses in the **robot base frame** unless the name says `_world`. Name frames explicitly in variables (`T_base_cam`).
-- Logging via the project logger; no bare `print` in library code.
-- Config in YAML under `configs/`, loaded into typed settings; no magic numbers in logic (move tuning constants such as `TOOL_OFFSET`, tolerances, margins to config).
-
-## Priority tiers
-P0 = required for core research questions · P1 = desirable · P2 = backlog (ROS 2, MoveIt 2, Nav2, IKFast, video/latent world models, RL, multi-robot). **Do not start P2 work unless explicitly instructed.**
-
-## Things agents often get wrong here
-- Assuming SmolVLA works zero-shot on TIAGo (it doesn't; fine-tune on scripted-expert demos).
-- Using Webots to roll out many hypothetical futures (use the MuJoCo surrogate).
-- Importing `controller` (Webots) in shared code; breaks CI on both OSes.
-- Using a single weighted risk score instead of veto + calibrated utility.
-- Hard-coding POSIX paths or relying on `fork`.
+CI runs a protected `safe_ci` subset on Linux and Windows. See [integration verification](docs/INTEGRATION.md) for commands and known failures. Webots R2025a requires assets, a simulator/controller process with an appropriate port, and the brain-side lifecycle documented in [SETUP](docs/SETUP.md). Use `--help` before invoking an entry point. Playback is the supported first demonstration. Keep a fresh path for all authorized output, and document unverified behavior.

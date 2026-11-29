@@ -3993,3 +3993,28 @@ The prior profiles and their results remain engineering-development evidence.
 The owner moved the earliest TEST date to November 25 and made arm 4 mandatory.
 Run the frozen 30 identities in arms 1, 3, 5 and 4. Arm 2 remains excluded.
 The November 25 freeze, policy, thresholds, scene identities and seeds are unchanged.
+
+## Final engineering consolidation and scientific freeze
+
+**Status:** accepted. Applies to V1–V4 and supersedes authorizations to continue
+V4 recovery. Earlier ADRs describe their historical decisions.
+
+**Context and evidence:** Frozen V4 independently verified 7/24 TRAIN episodes
+against 10/24, with 9/24 placements. The last recovery lost both positive
+controls. V1 remains the evaluated scripted-primary reference. See the
+[admission matrix](V4_TRAIN_ADMISSION_REVIEW.md) and
+[recovery review](V4_FINAL_RECOVERY.md).
+
+**Decision:** Retain frozen source and run artifacts, and keep later variants
+available at archive tags. Base active integration on V1 plus separately
+reviewed engineering changes. Preserve the earlier approved submission
+package. Keep raw evidence outside Git and verify it from an external backup
+when available.
+
+**Alternatives:** Making V4 the default would replace the evaluated V1 reference
+with a failed-admission runtime. Repeating admission or changing thresholds
+would violate the freeze. Historical unsuccessful variants remain accessible.
+
+**Consequences:** [Onboarding](START_HERE.md) begins offline and
+[future packages](CONTINUATION.md) require explicit owner authorization before
+manipulation, training or scientific evaluation. Protected splits stay sealed.

@@ -73,3 +73,22 @@ The scored TEST baseline used the scripted expert with the same frozen
 VALIDATION baseline is the earlier canonical recording under the scripted
 expert. Its inner execution wall time and the stateful attempts' lifecycle
 wall time cover different intervals.
+
+## V4 late prototype and final disposition
+
+The Phase I PDF remains authoritative. V4 changes the action representation
+to parameterized task skills and ranks those skills using learned utility with
+candidate-specific analytic forecasts. This is a partial implementation of
+prediction-conditioned selection at a different abstraction. See
+[historical code entry points](IMPLEMENTED_SYSTEM.md#historical-learned-runtimes)
+and the [frozen admission](V4_TRAIN_ADMISSION_REVIEW.md).
+
+| Phase I requirement | V4 evidence and remaining gap |
+|---|---|
+| Observation and instruction grounded VLA (Eq. 3.2) | Privileged CAN pose, obstacle poses and base transform sustain the oracle-assisted arm. The separate DINOv2 diagnostic failed to lift. Meaningful language dependence was unmeasured. |
+| Predict outcomes before choosing actions (Eq. 3.1, 3.6–3.8) | Candidate forecasts enter a utility fit at skill boundaries. Controlled perturbations show sensitivity. Matched comparisons do not establish a performance gain. |
+| Safe action execution and verification (Eq. 3.3) | Audited tool-envelope geometry and independent command checks have bounded scope. HOME scoring and clearance recovery eligibility use rules. Full arm coverage and collision-rate reduction remain unestablished. |
+| Controlled evaluation of the complete system | 7/24 independent TRAIN completions, 9/24 placements, below 10/24 admission. No independent V4 evaluation followed. Final development and perception results remain separate. |
+
+The reasons for stopping and the owner approval required for future work are
+recorded in the [final freeze decision](DECISIONS.md#final-engineering-consolidation-and-scientific-freeze).

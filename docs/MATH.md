@@ -119,3 +119,52 @@ confirmed, aligned, complete executable prefixes. Executed tool path is the sum 
 consecutive base-frame TCP distances. Simulated duration is final minus initial
 simulator time. Wall time and decision latency are reported separately.
 [Results and interpretation](RESULTS.md)
+
+## Historical V4 candidate utility
+
+This model exists at `worldmind-v4-train-admission` in
+`src/vlarobot/execution/skill_selection.py`, `skill_empirical.py` and
+`skill_live.py`. Its inputs are the observed world and robot state, skill
+identity and parameters, and, in predicted context mode, the terminal
+candidate-specific future-state features. Context-free scoring omits the
+forecast vector. The live waypoint proxy audits the trajectory the skill
+intends to issue, with a fresh audit for materially changed commands.
+
+For fitting, retain examples from the named TRAIN scene groups, form feature
+matrix X and scalar observed or demonstrated utilities y, and standardize with
+training-only column means μ and standard deviations σ. Columns with σ below
+0.001 use scale 1. With Z the standardized features, the ridge fit solves
+`(ZᵀZ + λI)β = Zᵀ(y − mean(y))`. Runtime score is
+`((x − μ) / σ)·β + mean(y)`. The matched measured-only fits use λ = 1. Source
+labels distinguish measured outcomes from demonstrations. Analytic forecasts
+can be features. They do not stand in for independently observed utility.
+Measured targets encode skill-dependent progress such as alignment, grasp,
+lift or transport based on before/after observations. Inspect each fit's
+profile and label version for the exact features and targets.
+
+The live ranker maximizes utility among eligible candidates after vetoes.
+HOME uses a rule-based completion score and the existing 0.01 rad verifier
+tolerance. Clearance-lift eligibility is a rule requiring grasp evidence
+and the existing clearance predicate. The eligible recovery receives a rule-based
+score of 1.0 before the post-placement completion overrides. Independent object placement and
+verified task termination differ. The V4 7/24 Wilson interval is 14.9–49.2%
+and describes TRAIN development. Prediction interventions show possible
+changes in selection. Their effect on task outcomes is unestablished.
+
+For example, the measured PREGRASP label multiplies
+`r / (r + e_after)` by `clip((e_before − e_after)/r, 0, 1)`, where
+r is CAN radius and e is lateral tool-to-CAN error. DESCEND credits
+endpoint error reduction minus CAN displacement, divided by r and clipped
+to [0, 1], with a zero label at the tilt limit. LIFT credits clipped
+measured rise divided by the configured minimum lift. TRANSIT and
+PLACE_DESCEND use reduction of the CAN's distance to the placement goal.
+RELEASE and RETREAT label goal tolerance and open gripper jointly. CLOSE
+uses the retained aperture and alignment check. These are skill-specific
+measured progress labels, not independently verified episode success.
+Unsettled or non-isolated examples are excluded by this label path.
+
+For inference, per-skill heuristics and safety vetoes can constrain the
+raw fitted score. The active budget and stopping predicate come from the
+archived campaign plan. See [evaluation statistics](STATISTICS.md) for
+Wilson intervals, paired exact McNemar comparisons and the scene-level
+exact sign test used for V1. Small paired samples limit inference.

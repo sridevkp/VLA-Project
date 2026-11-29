@@ -1,5 +1,12 @@
 # Risk-Aware World-Model VLA Robotics — Validated Architecture & Build Plan
 
+> **Current status.** This document preserves the architecture plan and interface
+> constraints. For the evaluated implementation and current development freeze,
+> read [Implemented system](IMPLEMENTED_SYSTEM.md), [Start here](START_HERE.md)
+> and the [final freeze decision](DECISIONS.md#final-engineering-consolidation-and-scientific-freeze).
+> Historical campaign dates and staged milestones remain here for provenance.
+
+
 > Audience: human developer + coding agents (VS Code). Target: **Windows 10/11 and Linux (Ubuntu 22.04/24.04)**.
 > Inputs reviewed: *Project Development Blueprint* (the plan) and *Current State Overview* (the repo).
 > Companion file: `AGENTS.md` (copy to repo root; rules every agent must follow).

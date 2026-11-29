@@ -35,6 +35,15 @@ also passing in the instrumented attempt, the corresponding values were
 pinned window. These repeats show the effect of the changing base frame.
 They do not reproduce the archived rejections.
 
+The [episode 09 instrumented replay](../runs/v4/final-table-diagnosis-09/decision-02.json)
+did reject the identical final joint target. Preview at 5.024 s predicted
+830.797 mm. The 5.728 s live audit predicted a minimum and endpoint of
+847.937 mm, 14.430 mm above the window. Applying the preview base transform
+to the live base-frame endpoint gives 830.810 mm. The endpoint veto came
+from the observed base pose change, while the lower path floor passed.
+The CAN was already at 57.26° at the rejected boundary. The correction
+checks the existing CAN tilt ceiling before every live DESCEND dispatch.
+
 The development correction holds the selected DESCEND contact point in
 world coordinates and re-expresses it using the current base pose at each
 waypoint. Each regenerated command receives the existing independent and

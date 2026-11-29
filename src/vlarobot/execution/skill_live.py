@@ -75,7 +75,7 @@ CLEARANCE_POLICY = "bounded-vertical-held-can-v1"
 MAX_DECISIONS = 20
 MAX_SIMULATOR_TICKS = 1140
 MAX_REPEATED_NO_PROGRESS = 4
-DESCEND_TRAJECTORY_POLICY = "world-anchored-descend-per-waypoint-v1"
+DESCEND_TRAJECTORY_POLICY = "world-anchored-descend-with-live-tilt-v1"
 BUDGET_POLICY = "20-skill-boundaries-1140-ticks-four-stalls-v1"
 WAYPOINT_FORECAST_POLICY = "admission-evidenced-action-audited-joint-path-v2"
 
@@ -428,6 +428,11 @@ def _descend_target_provider(
         return compose(_inverse_pose(base), target_world).position.as_array()
 
     return current_target
+
+
+def _can_tilt_deg(pose: Pose3D) -> float:
+    x, y, _, _ = pose.orientation
+    return float(np.degrees(np.arccos(np.clip(1 - 2 * (x * x + y * y), -1, 1))))
 
 
 def _verify_pose(initial: Pose3D, current: Pose3D, home_reached: bool) -> dict:
@@ -811,9 +816,15 @@ def _run_train_episode(
                 terminal: bool,
                 *,
                 require_grasp: bool = recovery_selected,
+                check_descend_tilt: bool = candidate.skill is Skill.DESCEND,
                 offset: np.ndarray | None = attachment_offset,
                 check: CommandAudit = audit,
             ) -> ApplyResult:
+                if (
+                    check_descend_tilt
+                    and _can_tilt_deg(measured.object_poses["CAN"]) >= SETTINGS.can_tilt_limit_deg
+                ):
+                    return ApplyResult(False, "CAN exceeded tilt limit during DESCEND")
                 if require_grasp and not _attached(current, measured, offset):
                     return ApplyResult(False, "clearance recovery lost measured grasp")
                 return check(action, current, measured, terminal)
@@ -936,8 +947,7 @@ def _run_train_episode(
                     best_approach_gap = min(gap, best_approach_gap)
             else:
                 best_approach_gap = None
-            x, y, _, _ = pose_after.orientation
-            tilt_deg = float(np.degrees(np.arccos(np.clip(1 - 2 * (x * x + y * y), -1, 1))))
+            tilt_deg = _can_tilt_deg(pose_after)
             executed_ticks = round((obs.t - start_sim_time) * 1000 / TIME_STEP)
             no_progress_move = (
                 np.linalg.norm(obs.robot.ee_pose.position.as_array() - tool_before.as_array())

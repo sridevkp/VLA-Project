@@ -26,3 +26,13 @@ WorldMind is a simulation study of predictive planning and risk gating for TIAGo
 
    The restore command supplies the exact pinned V1 report-definitions file, which was historically external to the frozen tag. Use the lockfile from each worktree. The active integrated tree is the engineering starting point. The tags are the exact execution references. Viewing summaries and playback requires no simulator. Simulator runs require Webots R2025a with the registered assets and manual authorization for any manipulation or evaluation.
 5. Read [verification](INTEGRATION.md) for expected engineering checks. If extended, start with [package A](CONTINUATION.md) and establish baseline reliability before policy or perception changes.
+
+## Runtime entry points
+
+| Mode | First command or artifact | Requirements |
+|---|---|---|
+| Offline demo | Open [V1 MP4](figures/demo-arm5-equal.mp4). | Media player. The archived telemetry walkthrough is separate. |
+| Inert development | Run the local safe-CI test commands above. | Locked Python environment, no Webots. |
+| Webots infrastructure | `uv run python -m vlarobot.cli smoke --help` and `uv run python -m vlarobot.cli sim-server --help`. | R2025a and matching project assets, controller configuration and ZMQ endpoint. These commands only show help. See [SETUP](SETUP.md) for lifecycle. |
+| Experimental learned process | `uv run python -m vlarobot.cli model-serve --help` and `uv run python -m vlarobot.cli eval-vla --help`. | Matching checkpoint export and separate inference environment. Any policy execution requires approval. |
+| Archived skill selector | At the V4 admission tag, `uv run python -m vlarobot.cli v4-train-admission --help`. | Keep archived plan, registered URDF and approved evidence requirements together. Admission remains closed. |

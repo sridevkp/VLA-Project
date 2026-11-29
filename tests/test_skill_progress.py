@@ -300,6 +300,8 @@ def test_admission_requires_verified_home_and_preserves_all_24_trials(
         "waypoint_forecast_policy": skill_live.WAYPOINT_FORECAST_POLICY,
         "clearance_policy": skill_live.CLEARANCE_POLICY,
         "attachment_frame": skill_live.ATTACHMENT_FRAME,
+        "budget_policy": skill_live.BUDGET_POLICY,
+        "descend_trajectory_policy": skill_live.DESCEND_TRAJECTORY_POLICY,
         "urdf_registration": skill_live.CORRECTED_REGISTRATION_RELATIVE.as_posix(),
         "home_tolerance_rad": skill_live.HOME_VERIFICATION_TOLERANCE_RAD,
         "utility_context": "predicted",
@@ -430,3 +432,23 @@ def test_waypoint_retry_scope_uses_open_hand_or_current_elevated_attachment() ->
         assert not _waypoint_retry_eligible(skill, 0.030, 0.0, True)
     for skill in (Skill.LIFT, Skill.HOME, Skill.CLEARANCE_LIFT):
         assert not _waypoint_retry_eligible(skill, 0.030, LIFT_MIN, True)
+
+
+def test_descend_contact_target_stays_in_world_when_base_moves() -> None:
+    from vlarobot.core.types import Pose3D, Vec3
+    from vlarobot.execution.skill_live import _descend_target_provider
+    from vlarobot.execution.skills import Skill, SkillAction
+    from vlarobot.world_model.rollout import compose
+
+    obs = FakeBackend().reset(ScenarioSpec(), 0)
+    base = Pose3D(Vec3(1.0, 2.0, 0.1), (0.0, 0.0, 0.0, 1.0))
+    moved = Pose3D(Vec3(1.002, 2.001, 0.102), (0.0, np.sin(0.002), 0.0, np.cos(0.002)))
+    goal = SkillAction(Skill.DESCEND, Vec3(0.7, -0.2, 0.73))
+    provider = _descend_target_provider(goal, base)
+    assert provider is not None and goal.target_base is not None
+    current = replace(obs, robot=replace(obs.robot, base_pose_world=moved))
+    local = provider(current)
+    reconstructed = compose(moved, Pose3D(Vec3(*local), (0, 0, 0, 1))).position
+    expected = compose(base, Pose3D(goal.target_base, (0, 0, 0, 1))).position
+    np.testing.assert_allclose(reconstructed.as_array(), expected.as_array(), atol=1e-12)
+    assert _descend_target_provider(SkillAction(Skill.LIFT, goal.target_base), base) is None

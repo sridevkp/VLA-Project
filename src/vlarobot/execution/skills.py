@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from sys import executable
 
+import numpy as np
+
 from vlarobot.backends.webots.config import ARM_JOINTS
 from vlarobot.backends.webots.kinematics import Kinematics
 from vlarobot.backends.worldmind_bindings import (
@@ -102,6 +104,10 @@ CommandAudit = Callable[[Action, Observation, GroundTruth, bool], ApplyResult]
 StepObserver = Callable[[Observation, GroundTruth], None]
 
 
+class _StepBudgetExhausted(RuntimeError):
+    pass
+
+
 class _CheckedBackend:
     def __init__(
         self,
@@ -110,6 +116,7 @@ class _CheckedBackend:
         observation: Observation,
         audit: CommandAudit | None = None,
         step_observer: StepObserver | None = None,
+        remaining_ticks: int | None = None,
     ) -> None:
         self.backend = backend
         self.monitor = monitor
@@ -118,9 +125,12 @@ class _CheckedBackend:
         self.dispatched: list[Action] = []
         self.audit = audit
         self.step_observer = step_observer
+        self.remaining_ticks = remaining_ticks
         self.terminal = True
 
     def apply(self, action: Action) -> ApplyResult:
+        if self.remaining_ticks is not None and self.remaining_ticks <= 0:
+            raise _StepBudgetExhausted
         verdict = self.monitor.validate(action, self.observation.robot)
         if not verdict.accepted:
             self.vetoes.append(verdict.reason or "safety monitor veto")
@@ -139,6 +149,10 @@ class _CheckedBackend:
         return self.backend.apply(action)
 
     def step(self, n_steps: int = 1) -> Observation:
+        if self.remaining_ticks is not None:
+            if n_steps > self.remaining_ticks:
+                raise _StepBudgetExhausted
+            self.remaining_ticks -= n_steps
         self.observation = self.backend.step(n_steps)
         if self.step_observer is not None:
             self.step_observer(self.observation, self.backend.get_ground_truth())
@@ -180,10 +194,14 @@ class SkillExecutor(ScriptedCanPolicy):
         *,
         audit: CommandAudit | None = None,
         step_observer: StepObserver | None = None,
+        remaining_ticks: int | None = None,
+        target_provider: Callable[[Observation], np.ndarray] | None = None,
     ) -> SkillOutcome:
         if action.skill is Skill.CLEARANCE_LIFT and audit is None:
             raise ValueError("Clearance lift requires a command-time audit.")
-        checked = _CheckedBackend(backend, self.monitor, observation, audit, step_observer)
+        checked = _CheckedBackend(
+            backend, self.monitor, observation, audit, step_observer, remaining_ticks
+        )
         self._last_observation = observation
         self._last_failure_reason = None
         self._last_failure_is_safety = False
@@ -191,6 +209,28 @@ class SkillExecutor(ScriptedCanPolicy):
             name: observation.robot.joint_pos[name] for name in ARM_JOINTS
         }
         can_before = self._can_pose(backend.get_ground_truth())[2]
+        try:
+            settled = self._execute_skill(checked, observation, action, target_provider)
+        except _StepBudgetExhausted:
+            self._last_failure_reason = "simulator tick budget"
+            settled = False
+        return SkillOutcome(
+            settled=settled,
+            observation=checked.observation,
+            can_rise_m=float(self._can_pose(backend.get_ground_truth())[2] - can_before),
+            gripper_before_m=observation.robot.gripper_opening,
+            vetoes=tuple(checked.vetoes),
+            dispatched=tuple(checked.dispatched),
+            failure_reason=self._last_failure_reason,
+        )
+
+    def _execute_skill(
+        self,
+        checked: _CheckedBackend,
+        observation: Observation,
+        action: SkillAction,
+        target_provider: Callable[[Observation], np.ndarray] | None,
+    ) -> bool:
         if action.skill in (Skill.OPEN, Skill.RELEASE):
             settled = self._open_gripper(checked, observation) is not None
         elif action.skill is Skill.CLOSE:
@@ -211,16 +251,11 @@ class SkillExecutor(ScriptedCanPolicy):
                 phase = (
                     Skill.LIFT.value if action.skill is Skill.CLEARANCE_LIFT else action.skill.value
                 )
-                settled = self._move_linear(checked, observation, target, phase) is not None
-        return SkillOutcome(
-            settled=settled,
-            observation=checked.observation,
-            can_rise_m=float(self._can_pose(backend.get_ground_truth())[2] - can_before),
-            gripper_before_m=observation.robot.gripper_opening,
-            vetoes=tuple(checked.vetoes),
-            dispatched=tuple(checked.dispatched),
-            failure_reason=self._last_failure_reason,
-        )
+                kwargs = {} if target_provider is None else {"target_provider": target_provider}
+                settled = (
+                    self._move_linear(checked, observation, target, phase, **kwargs) is not None
+                )
+        return settled
 
     def _command_and_wait(self, backend, *args, phase_terminal=None, **kwargs):
         backend.terminal = phase_terminal is not False

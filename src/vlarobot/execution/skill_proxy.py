@@ -29,6 +29,7 @@ from vlarobot.core.types import (
     JointTarget,
     ObjectState,
     Observation,
+    Pose3D,
     SceneState,
     Vec3,
     WorldState,
@@ -117,6 +118,12 @@ class SkillProxyAssessment:
     audited_joint_target: tuple[tuple[str, float], ...] | None = None
     audited_gripper_opening_m: float | None = None
     predicted_tool_base_m: tuple[Vec3, ...] = ()
+    observation_sim_time_s: float | None = None
+    base_pose_world: Pose3D | None = None
+    table_floor_world_m: float | None = None
+    predicted_min_tool_world_z_m: float | None = None
+    predicted_terminal_world_z_m: float | None = None
+    terminal_height_window_world_m: tuple[float, float] | None = None
 
 
 def assess_skill_proxy(
@@ -300,9 +307,28 @@ def command_proxy(
             exact_joint_commands=True,
             clearance_origin_world=clearance_origin_world,
         )
+        settings, _ = _clearance_configuration()
+        phase = Skill.LIFT.value if skill is Skill.CLEARANCE_LIFT else skill.value
+        table_z = settings["table_top_world_z_m"]
+        contact = settings["contact_height_m"].get(phase)
+        floor = table_z + (
+            contact["path_lower_m"] if contact else settings["table_margin_m"].get(phase, 0.0)
+        )
+        heights = [compose(base, item.robot.ee_pose).position.z for item in trajectory.states]
+        window = None
+        if terminal and contact:
+            center = table_z + contact["intended_height_above_top_m"]
+            tolerance = contact["tolerance_m"]
+            window = (center - tolerance, center + tolerance)
         record(
             replace(
                 assessment,
+                observation_sim_time_s=observation.t,
+                base_pose_world=base,
+                table_floor_world_m=floor,
+                predicted_min_tool_world_z_m=min(heights),
+                predicted_terminal_world_z_m=heights[-1],
+                terminal_height_window_world_m=window,
                 audited_joint_target=tuple(sorted(action.q.items()))
                 if isinstance(action, JointTarget)
                 else None,

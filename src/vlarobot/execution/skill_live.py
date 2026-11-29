@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import copy
 from dataclasses import asdict, replace
@@ -71,6 +72,11 @@ from vlarobot.world_model.rollout import Trajectory, compose, rotate
 
 ATTACHMENT_FRAME = "measured-finger-midpoint-in-registered-tool-axes-v1"
 CLEARANCE_POLICY = "bounded-vertical-held-can-v1"
+MAX_DECISIONS = 20
+MAX_SIMULATOR_TICKS = 1140
+MAX_REPEATED_NO_PROGRESS = 4
+DESCEND_TRAJECTORY_POLICY = "world-anchored-descend-per-waypoint-v1"
+BUDGET_POLICY = "20-skill-boundaries-1140-ticks-four-stalls-v1"
 WAYPOINT_FORECAST_POLICY = "admission-evidenced-action-audited-joint-path-v2"
 
 _TARGETS = {
@@ -407,6 +413,23 @@ def _waypoint_forecast(
     )
 
 
+def _descend_target_provider(
+    candidate: SkillAction, decision_base: Pose3D
+) -> Callable[[Observation], np.ndarray] | None:
+    """Keep the selected DESCEND contact point stationary in world coordinates."""
+    if candidate.skill is not Skill.DESCEND or candidate.target_base is None:
+        return None
+    target_world = compose(decision_base, Pose3D(candidate.target_base, (0.0, 0.0, 0.0, 1.0)))
+
+    def current_target(current: Observation) -> np.ndarray:
+        base = current.robot.base_pose_world
+        if base is None:
+            raise ValueError("World-anchored DESCEND requires a current base pose.")
+        return compose(_inverse_pose(base), target_world).position.as_array()
+
+    return current_target
+
+
 def _verify_pose(initial: Pose3D, current: Pose3D, home_reached: bool) -> dict:
     return final_can_outcome(
         initial,
@@ -465,8 +488,8 @@ def _run_train_episode(
     max_decisions: int,
     trace_attachment: bool = False,
 ) -> dict:
-    if not 1 <= max_decisions <= 16:
-        raise ValueError("Bounded diagnostic requires 1–16 decisions")
+    if not 1 <= max_decisions <= MAX_DECISIONS:
+        raise ValueError(f"Bounded diagnostic requires 1–{MAX_DECISIONS} decisions")
     model_bytes = model_path.read_bytes()
     artifact = json.loads(model_bytes)
     localize = None
@@ -512,6 +535,9 @@ def _run_train_episode(
         obs = backend.reset(entry.scene, entry.seed)
         require_v4_registration(obs)
         floor = transit_floor_m()
+        start_sim_time = obs.t
+        last_skill = None
+        no_progress = 0
         home = obs.robot.joint_pos.copy()
         initial = backend.get_ground_truth().object_poses["CAN"]
         write_json(
@@ -613,6 +639,7 @@ def _run_train_episode(
                     rehearsal,
                     obs,
                     candidate,
+                    target_provider=_descend_target_provider(candidate, base),
                     audit=command_proxy(
                         preview.monitor,
                         candidate.skill,
@@ -838,7 +865,10 @@ def _run_train_episode(
                 obs,
                 candidate,
                 audit=checked_audit,
+                target_provider=_descend_target_provider(candidate, base),
                 step_observer=log_attachment if attachment_trace_active else None,
+                remaining_ticks=MAX_SIMULATOR_TICKS
+                - round((obs.t - start_sim_time) * 1000 / TIME_STEP),
             )
             obs_before = obs
             tool_before = obs.robot.ee_pose.position
@@ -908,7 +938,24 @@ def _run_train_episode(
                 best_approach_gap = None
             x, y, _, _ = pose_after.orientation
             tilt_deg = float(np.degrees(np.arccos(np.clip(1 - 2 * (x * x + y * y), -1, 1))))
+            executed_ticks = round((obs.t - start_sim_time) * 1000 / TIME_STEP)
+            no_progress_move = (
+                np.linalg.norm(obs.robot.ee_pose.position.as_array() - tool_before.as_array())
+                < 0.002
+                and np.linalg.norm(
+                    pose_after.position.as_array() - truth.object_poses["CAN"].position.as_array()
+                )
+                < 0.002
+                and abs(obs.robot.gripper_opening - obs_before.robot.gripper_opening) < 0.001
+            )
+            no_progress = (
+                (no_progress + 1 if last_skill is candidate.skill else 1) if no_progress_move else 0
+            )
+            last_skill = candidate.skill
             record["actual"] = {
+                "episode_ticks": executed_ticks,
+                "remaining_ticks": MAX_SIMULATOR_TICKS - executed_ticks,
+                "consecutive_no_progress": no_progress,
                 "settled": actual.settled,
                 "can_rise_m": actual.can_rise_m,
                 "can_tilt_deg": tilt_deg,
@@ -930,11 +977,17 @@ def _run_train_episode(
                 record["actual"]["home_reached"] = _at_home(obs, home)
                 record["actual"]["joint_after_rad"] = obs.robot.joint_pos.copy()
             write_json(out / f"decision-{index:02d}.json", record)
+            if executed_ticks >= MAX_SIMULATOR_TICKS:
+                stop_reason = "simulator tick budget"
+                break
             if recovery_verified is False:
                 stop_reason = "clearance recovery did not verify"
                 break
             if not actual.settled or tilt_deg >= SETTINGS.can_tilt_limit_deg:
                 stop_reason = "skill failed" if not actual.settled else "CAN exceeded tilt limit"
+                break
+            if no_progress >= MAX_REPEATED_NO_PROGRESS:
+                stop_reason = "repeated no progress"
                 break
         final = backend.get_ground_truth().object_poses["CAN"]
         verification = _verify_pose(initial, final, _at_home(obs, home))
@@ -946,6 +999,10 @@ def _run_train_episode(
             "utility_context": context,
             "stop_reason": stop_reason,
             "decision_budget": max_decisions,
+            "budget_policy": BUDGET_POLICY,
+            "descend_trajectory_policy": DESCEND_TRAJECTORY_POLICY,
+            "simulator_ticks": round((obs.t - start_sim_time) * 1000 / TIME_STEP),
+            "simulator_tick_budget": MAX_SIMULATOR_TICKS,
             "attachment_trace": trace_attachment,
             "model_sha256": hashlib.sha256(model_bytes).hexdigest(),
             "profile": PROFILE_ID,
@@ -1014,6 +1071,8 @@ def run_train_admission(
         "waypoint_forecast_policy": WAYPOINT_FORECAST_POLICY,
         "clearance_policy": CLEARANCE_POLICY,
         "attachment_frame": ATTACHMENT_FRAME,
+        "budget_policy": BUDGET_POLICY,
+        "descend_trajectory_policy": DESCEND_TRAJECTORY_POLICY,
         "urdf_registration": CORRECTED_REGISTRATION_RELATIVE.as_posix(),
         "model_sha256": model_sha,
         "home_tolerance_rad": HOME_VERIFICATION_TOLERANCE_RAD,
@@ -1027,7 +1086,7 @@ def run_train_admission(
             "Admission requires independently verified completion by the frozen policy."
         )
     budget = prerequisite["decision_budget"]
-    if not 1 <= budget <= 16 or len(plan) != 24:
+    if not 1 <= budget <= MAX_DECISIONS or len(plan) != 24:
         raise ValueError("Admission requires the unchanged diagnostic budget and 24 TRAIN trials.")
 
     out.mkdir(parents=True, exist_ok=False)

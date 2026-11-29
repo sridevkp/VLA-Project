@@ -158,3 +158,18 @@ def test_home_stops_at_first_proxy_veto() -> None:
     assert not result.settled
     assert result.vetoes == ("table",)
     assert not result.dispatched
+
+
+def test_skill_stops_on_episode_tick_budget() -> None:
+    backend = FakeBackend()
+    initial = backend.reset(ScenarioSpec(), 0)
+    executor = SkillExecutor(0, initial)
+    with patch.object(backend, "step", wraps=backend.step) as step:
+        result = executor.run_skill(backend, initial, SkillAction(Skill.OPEN), remaining_ticks=1)
+    assert step.call_count == 1
+    assert result.observation.t > initial.t
+    with patch.object(backend, "apply", wraps=backend.apply) as apply:
+        result = executor.run_skill(backend, initial, SkillAction(Skill.OPEN), remaining_ticks=0)
+    apply.assert_not_called()
+    assert not result.settled
+    assert result.failure_reason == "simulator tick budget"

@@ -87,3 +87,22 @@ training was started. The frozen DINOv2 result remains 79.9 mm median 3D
 error, 66.0 mm median lateral error and 99.3 mm lateral p95, with no
 measurable lift. Oracle pose remains an identified safety and evaluation
 input. Language dependence remains unmeasured.
+
+## Development and admission decision
+
+| Episode | Archived full verification | Revised full verification | Revised result |
+|---|---|---|---|
+| 01 | Fail | Fail | CAN reached 54.40° before the next DESCEND command |
+| 06 | Fail | Fail | CAN reached 60.05° before the next DESCEND command |
+| 20 | Fail | Pass | Independent verification in 10 decisions and 462 ticks |
+| 00 | Pass | Fail | RELEASE settled, then the CAN tipped to 90° during HOME |
+| 04 | Pass | Fail | CAN reached 31.86° before the next DESCEND command |
+
+Raw records are in [final guarded development](../runs/v4/final-guarded-recovery-development/development-summary.json).
+An instrumented run of episode 20 with the legacy descent and the 16-decision
+cap also passed, in 11 decisions and 505 ticks. None of the five guarded runs
+reached decision 16. The new budget therefore had no observed effect on their
+outcomes, and the episode 20 recovery cannot be attributed to re-anchoring
+alone. Pose variation between simulator launches limits the causal comparison.
+The two regression controls failed, so the second 24-trial admission did not
+start. The preserved 7/24 remains the only admission result.
